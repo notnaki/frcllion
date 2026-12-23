@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<title>FRCllion: the daily dive for FRC</title>
+<meta name="description" content="Seven FRC prompts a day, 25 seconds each. Rarer answers sink deeper.">
+<meta name="theme-color" content="#0b1730">
+<link rel="icon" href="assets/icon.svg">
+<link rel="preload" href="assets/VT323.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face { font-family: VT323; src: url(assets/VT323.woff2) format("woff2"); font-display: block; }
+:root { --cyan: #4ddcf5; --pink: #ff5c8a; --gold: #ffc54d; --text: #eaf0ff; --mute: #9db1dc; --panel: #0e1932; --edge: #24406b; }
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; }
+body { background: #0b1730; color: var(--text); font: 24px/1.2 VT323, ui-monospace, monospace; letter-spacing: .03em; overflow: hidden; }
+canvas#sea { position: fixed; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+/* CRT lines sit over everything, like the reference */
+body::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 9;
+  background: repeating-linear-gradient(#0000 0 2px, #050c2020 2px 4px); }
+main { position: relative; height: 100dvh; overflow-y: auto; }
+section { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: max(20px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom)); text-align: center; }
+[hidden] { display: none !important; }
+h1, h2 { font-weight: 400; text-wrap: balance; }
+button, input { font: inherit; letter-spacing: inherit; border-radius: 0; }
+button { cursor: pointer; touch-action: manipulation; }
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 4px; }
+
+.btn { background: var(--pink); color: #1c0716; border: 4px solid #1c0716; box-shadow: 0 0 0 3px var(--pink), 0 8px 0 2px #8e2750; padding: 8px 28px; font-size: 30px; letter-spacing: .12em; }
+.btn:hover { background: #ff7da2; }
+.btn:active { transform: translateY(4px); box-shadow: 0 0 0 3px var(--pink), 0 4px 0 2px #8e2750; }
+.btn.alt { background: var(--panel); color: var(--cyan); border-color: #060d1d; box-shadow: 0 0 0 3px var(--edge), 0 8px 0 2px #060d1d; }
+.btn.alt:hover { background: #16264a; }
+.panel { background: var(--panel); --n: 6px; clip-path: polygon(
+  0 calc(2*var(--n)), var(--n) calc(2*var(--n)), var(--n) var(--n), calc(2*var(--n)) var(--n), calc(2*var(--n)) 0,
+  calc(100% - 2*var(--n)) 0, calc(100% - 2*var(--n)) var(--n), calc(100% - var(--n)) var(--n), calc(100% - var(--n)) calc(2*var(--n)), 100% calc(2*var(--n)),
+  100% calc(100% - 2*var(--n)), calc(100% - var(--n)) calc(100% - 2*var(--n)), calc(100% - var(--n)) calc(100% - var(--n)), calc(100% - 2*var(--n)) calc(100% - var(--n)), calc(100% - 2*var(--n)) 100%,
+  calc(2*var(--n)) 100%, calc(2*var(--n)) calc(100% - var(--n)), var(--n) calc(100% - var(--n)), var(--n) calc(100% - 2*var(--n)), 0 calc(100% - 2*var(--n))); }
+
+/* title */
+#title { justify-content: flex-start; padding-top: 13vh; }
+#title h1 { font-size: clamp(70px, 21vw, 210px); line-height: .8; letter-spacing: .04em; color: #f3f1ff; text-shadow: -.035em .035em 0 var(--pink), .035em -.02em 0 #35cdec; }
+#title .sub { margin-top: 28px; font-size: clamp(26px, 5vw, 42px); letter-spacing: .3em; margin-right: -.3em; color: #0b5f86; }
+#title .rule { margin: 14px 0 34px; color: #2b4470; font-size: clamp(20px, 3.4vw, 26px); }
+#title .foot { margin-top: auto; padding-top: 40px; font-size: 19px; color: var(--mute); max-width: 60ch; }
+
+/* play */
+#play { justify-content: flex-start; }
+.hud { width: 100%; max-width: 860px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; }
+.stat { padding: 8px 18px 6px; min-width: 116px; justify-self: start; text-align: left; }
+.stat:last-child { justify-self: end; text-align: right; }
+.stat small, .pips small { display: block; font-size: 17px; letter-spacing: .16em; color: var(--mute); }
+.stat b { font-weight: 400; font-size: 34px; line-height: 1; color: var(--cyan); text-shadow: 0 0 12px #4ddcf566; }
+.stat:last-child b { color: var(--pink); text-shadow: 0 0 12px #ff5c8a66; }
+.pips { padding-top: 10px; }
+.pips div { display: flex; gap: 4px; justify-content: center; margin-bottom: 4px; }
+.pips i { width: 17px; height: 17px; background: #16264a; border: 2px solid #060d1d; }
+.pips i.now { background: var(--pink); }
+.card { width: 100%; max-width: 620px; margin: auto; padding: 30px 32px 26px; text-align: left; }
+.card h2 { font-size: clamp(32px, 6vw, 46px); line-height: 1.02; text-wrap: pretty; text-shadow: 0 0 14px #b9ccff55; }
+.card p { margin-top: 14px; color: var(--mute); font-size: 21px; }
+#msg { min-height: 1.3em; margin: 10px 0; color: var(--gold); }
+form { width: 100%; max-width: 660px; display: flex; gap: 12px; align-items: center; }
+#sonar { width: 72px; height: 72px; flex: none; image-rendering: pixelated; }
+.field { flex: 1; min-width: 0; }
+.field input { width: 100%; height: 62px; padding: 0 14px; background: #0a1428; color: var(--text); border: 2px solid #3a93ad; font-size: 30px; caret-color: var(--pink); }
+.field input::placeholder { color: #8296c2; }
+.field input:focus { outline: 2px solid var(--cyan); outline-offset: 0; }
+.bar { height: 5px; margin-top: 5px; background: var(--cyan); transform-origin: left; }
+.late .bar { background: var(--pink); }
+form .btn { height: 62px; padding: 0 20px; font-size: 26px; margin-bottom: 10px; }
+.shake { animation: shake .25s steps(5); }
+@keyframes shake { 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
+
+/* reveal */
+#reveal > canvas { image-rendering: pixelated; width: 128px; height: 128px; filter: drop-shadow(0 0 22px var(--c)); }
+#reveal h2 { margin: 18px 0 14px; font-size: clamp(44px, 11vw, 84px); line-height: .9; letter-spacing: .1em; text-transform: uppercase; color: var(--c); text-shadow: 0 5px 0 #071022; }
+#reveal p { text-shadow: 0 0 6px #0b1c38, 0 0 6px #0b1c38, 0 2px 0 #0b1c38; }
+#reveal .said { font-size: 34px; overflow-wrap: anywhere; }
+#reveal .gain { margin: 12px 0; font-size: 34px; }
+#reveal .gain span { color: var(--c); }
+#reveal .line { color: var(--mute); margin-bottom: 34px; }
+
+/* results */
+#done h2 { font-size: clamp(84px, 20vw, 150px); line-height: .85; color: #f3f1ff; text-shadow: -.035em .035em 0 var(--pink), .035em -.02em 0 #35cdec; }
+#done .tot { font-size: 28px; margin: 14px 0 22px; }
+#done ol { list-style: none; padding: 18px 24px; width: 100%; max-width: 680px; text-align: left; }
+#done li { padding: 9px 0; display: grid; grid-template-columns: 1fr auto; gap: 0 16px; line-height: 1.1; }
+#done li + li { border-top: 2px solid #1b2d52; }
+#done li small { grid-column: 1 / -1; font-size: 20px; color: var(--mute); }
+#done li b { font-weight: 400; font-size: 27px; overflow-wrap: anywhere; }
+#done .acts { margin: 30px 0 22px; }
+#done .next { color: var(--mute); font-size: 21px; }
+
+@media (max-width: 560px) {
+  .stat { min-width: 92px; padding: 8px 14px 6px; } .stat b { font-size: 28px; }
+  .pips i { width: 13px; height: 13px; } .pips div { gap: 2px; } .pips small { font-size: 16px; letter-spacing: .05em; }
+  #done li b span { display: none; }
+  .card { margin: 26px 0 0; padding: 24px 24px 20px; } /* keeps the input above the phone keyboard */
+  form { gap: 8px; } #sonar { width: 54px; height: 54px; } form .btn { padding: 0 12px; }
+  .field input { font-size: 26px; padding: 0 10px; } .field input::placeholder { font-size: 21px; }
+}
+@media (max-height: 560px) { #title { padding-top: 5vh; } .card { margin: 12px auto; padding: 18px 24px; } }
+@media (prefers-reduced-motion: reduce) { .shake { animation: none; } }
+</style>
+</head>
+<body>
+<canvas id="sea" aria-hidden="true"></canvas>
+<main>
+  <section id="title">
+    <h1>FRCLLION</h1>
+    <p class="sub">THE DAILY DIVE</p>
+    <p class="rule">7 FRC prompts · 25 seconds each · rarer answers sink deeper</p>
+    <button class="btn" id="start">DIVE</button>
+    <p class="foot">Fan-made, inspired by Krillion. Not affiliated with Krillion or FIRST.</p>
+  </section>
+
+  <section id="play" hidden>
+    <div class="hud">
+      <div class="stat panel"><small>DEPTH</small><b id="depth">0m</b></div>
+      <div class="pips"><div id="pips" aria-hidden="true"></div><small id="count"></small></div>
+      <div class="stat panel"><small>SCORE</small><b id="score">0</b></div>
+    </div>
+    <div class="card panel"><h2 id="q"></h2><p>▼ rarer answers sink deeper ▼</p></div>
+    <p id="msg" role="status"></p>
+    <form id="form" autocomplete="off">
+      <canvas id="sonar" width="36" height="36" role="img" aria-label="25 second timer"></canvas>
+      <div class="field"><input id="answer" aria-labelledby="q" placeholder="type one answer…" maxlength="60" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go"><div class="bar" id="bar"></div></div>
+      <button class="btn">DIVE</button>
+    </form>
+  </section>
+
+  <section id="reveal" hidden>
+    <canvas id="badge" width="16" height="16" aria-hidden="true"></canvas>
+    <h2 id="tier"></h2>
+    <p class="said" id="said"></p>
+    <p class="gain"><span id="pts"></span> · <b id="sink" style="font-weight:400"></b></p>
+    <p class="line" id="line"></p>
+    <button class="btn" id="next">KEEP DIVING</button>
+  </section>
+
+  <section id="done" hidden>
+    <p id="doneday"></p>
+    <h2 id="total"></h2>
+    <p class="tot" id="tot"></p>
+    <ol class="panel" id="list"></ol>
+    <p class="acts"><button class="btn" id="share">SHARE</button></p>
+    <p class="next" id="timer"></p>
+  </section>
+</main>
+<script src="prompts.js"></script>
+<script src="sea.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
